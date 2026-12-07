@@ -9,6 +9,7 @@ import json
 import os
 import random
 import re
+import signal
 import subprocess
 import tempfile
 import time
@@ -51,6 +52,7 @@ Reply with only a JSON object: {{"scripts": ["...", "..."]}}"""
 
 MERGE_RE = re.compile(r"MERGE-OUTER: (\d+) new files with (\d+) new features")
 EXPLORE = 0.2
+MERGE_TIMEOUT = 600
 
 
 def parse_scripts(text):
@@ -114,10 +116,18 @@ def ask_model(url, key, model, area, count):
 
 
 def merge(harness, corpus, staging):
-    result = subprocess.run(
-        [harness, "-merge=1", "-timeout=10", "-rss_limit_mb=2048", "-close_fd_mask=3", str(corpus), str(staging)],
-        capture_output=True, text=True, timeout=600)
-    return parse_merge(result.stdout + result.stderr)
+    """Return (new_files, new_features); a merge that times out counts as no gain."""
+    command = [harness, "-merge=1", "-timeout=10", "-rss_limit_mb=2048", "-close_fd_mask=3", str(corpus), str(staging)]
+    # The outer merge process runs the inner one as a child, so kill the whole group on timeout.
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                          errors="replace", start_new_session=True) as process:
+        try:
+            output, _ = process.communicate(timeout=MERGE_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            return 0, 0
+    return parse_merge(output)
 
 
 def main():

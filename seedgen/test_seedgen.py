@@ -1,5 +1,9 @@
+import os
 import random
+import tempfile
+import time
 import unittest
+from pathlib import Path
 
 import seedgen
 
@@ -56,6 +60,41 @@ class Selector(unittest.TestCase):
         script = seedgen.parse_scripts('{"scripts": ["SELECT \'\\ud800\';"]}')[0]
         output = seedgen.with_selector(script, random.Random(0))
         self.assertTrue(output.endswith(b"SELECT '\xed\xa0\x80';"))
+
+
+class Merge(unittest.TestCase):
+    def harness(self, tmp, body):
+        path = Path(tmp) / "harness"
+        path.write_text("#!/bin/sh\n" + body)
+        path.chmod(0o755)
+        return str(path)
+
+    def test_reads_merge_line_despite_invalid_utf8(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = self.harness(tmp, "printf '\\377\\n'\necho 'MERGE-OUTER: 3 new files with 7 new features added'\n")
+            self.assertEqual(seedgen.merge(harness, tmp, tmp), (3, 7))
+
+    def test_timeout_counts_as_no_gain_and_kills_children(self):
+        original = seedgen.MERGE_TIMEOUT
+        seedgen.MERGE_TIMEOUT = 1
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                pid_file = Path(tmp) / "child.pid"
+                harness = self.harness(tmp, f"sleep 60 &\necho $! > {pid_file}\nwait\n")
+                started = time.time()
+                self.assertEqual(seedgen.merge(harness, tmp, tmp), (0, 0))
+                self.assertLess(time.time() - started, 10)
+                child = int(pid_file.read_text())
+                for _ in range(50):
+                    try:
+                        os.kill(child, 0)
+                    except ProcessLookupError:
+                        break
+                    time.sleep(0.1)
+                else:
+                    self.fail("inner merge process survived the timeout")
+        finally:
+            seedgen.MERGE_TIMEOUT = original
 
 
 if __name__ == "__main__":
