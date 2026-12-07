@@ -1,0 +1,9 @@
+# Gemini on Vertex AI through its OpenAI-compatible endpoint. Replace YOUR_GCP_PROJECT.
+# VERTEX_TOKEN is a short-lived ADC access token; mint it right before each run:
+#   export VERTEX_TOKEN=$(gcloud auth application-default print-access-token)
+model_list:
+- model_name: gemini-flash
+  litellm_params:
+    model: openai/google/gemini-3.5-flash-lite
+    api_base: https://aiplatform.googleapis.com/v1/projects/YOUR_GCP_PROJECT/locations/global/endpoints/openapi
+    api_key: os.environ/VERTEX_TOKEN

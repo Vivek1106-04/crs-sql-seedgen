@@ -1,0 +1,7 @@
+#!/bin/bash
+set -e
+
+# Standard OSS-Fuzz libFuzzer build; the run phase only needs the harness
+# binary to measure which generated scripts reach new code.
+compile
+libCRS submit-build-output "$OUT" build

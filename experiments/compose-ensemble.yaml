@@ -1,0 +1,27 @@
+# Same 6 cores: libFuzzer on 5, SQL seed generator on 1, sharing seeds.
+run_env: local
+docker_registry: local
+
+oss_crs_infra:
+  cpuset: "0-1"
+  memory: "2G"
+
+# crs-libfuzzer with the seed corpus zip and dictionary fix (Team-Atlanta/crs-libfuzzer#3).
+crs-libfuzzer:
+  source:
+    local_path: /path/to/crs-libfuzzer
+  cpuset: "2-6"
+  memory: "5G"
+
+crs-sql-seedgen:
+  source:
+    local_path: /path/to/crs-sql-seedgen
+  cpuset: "7"
+  memory: "1G"
+  llm_budget: 2
+
+llm_config:
+  litellm:
+    mode: internal
+    internal:
+      config_path: /path/to/crs-sql-seedgen/experiments/litellm-gemini.yaml

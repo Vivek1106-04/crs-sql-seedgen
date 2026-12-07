@@ -1,0 +1,5 @@
+run_id,seed_files,files_kept,features,edges
+fair-ensemble-t1-b33132,3496,2365,85515,20276
+fair-ensemble-t2-edee84,3176,2094,84227,20218
+fair-baseline-t1-27adbf,2846,1911,63641,12866
+fair-baseline-t2-c5eb62,2425,1489,61892,12572
